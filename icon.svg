@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#3b82f6" />
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="512" height="512" rx="110" fill="url(#grad)" />
+  <!-- Mountain Peaks -->
+  <polygon points="100,400 240,180 340,320" fill="#334155" />
+  <polygon points="200,400 340,140 440,400" fill="url(#accent)" opacity="0.9" />
+  <!-- Radio Antenna Peak -->
+  <line x1="340" y1="140" x2="340" y2="60" stroke="#f59e0b" stroke-width="8" stroke-linecap="round" />
+  <circle cx="340" cy="60" r="10" fill="#ef4444" />
+  <!-- Radio Waves -->
+  <path d="M 310 90 A 35 35 0 0 0 310 30" fill="none" stroke="#f59e0b" stroke-width="6" stroke-linecap="round" />
+  <path d="M 370 90 A 35 35 0 0 1 370 30" fill="none" stroke="#f59e0b" stroke-width="6" stroke-linecap="round" />
+  <path d="M 285 110 A 65 65 0 0 0 285 10" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" opacity="0.7" />
+  <path d="M 395 110 A 65 65 0 0 1 395 10" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" opacity="0.7" />
+</svg>

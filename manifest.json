@@ -1,0 +1,18 @@
+{
+  "name": "POTA & SOTA Backcountry Activator Map",
+  "short_name": "ActiMap",
+  "description": "100% Offline-Capable Amateur Radio Activator Map for POTA & SOTA with BRouter Wilderness Navigation.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "512x512 192x192 144x144 96x96 72x72",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

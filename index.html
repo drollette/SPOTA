@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOTA & POTA Interactive Map</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Plus+Jakarta+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Leaflet Marker Cluster CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --sidebar-bg: rgba(15, 23, 42, 0.75);
+            --card-bg: rgba(30, 41, 59, 0.45);
+            --accent-color: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.3);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --sota-color: #ef4444;
+            --pota-color: #10b981;
+            --combined-color: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Sidebar Container */
+        .sidebar {
+            width: 380px;
+            background: var(--sidebar-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            z-index: 1000;
+            box-shadow: 10px 0 30px rgba(0, 0, 0, 0.25);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Header */
+        .header {
+            padding: 24px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 4px;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* Content Panel */
+        .content-panel {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .section-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+
+        /* Card container style */
+        .panel-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        /* Layer toggles */
+        .toggle-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .toggle-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+
+        .toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .dot-sota { background-color: var(--sota-color); box-shadow: 0 0 8px var(--sota-color); }
+        .dot-pota { background-color: var(--pota-color); box-shadow: 0 0 8px var(--pota-color); }
+        .dot-combined { background-color: var(--combined-color); box-shadow: 0 0 8px var(--combined-color); }
+
+        /* Custom switch styling */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 38px;
+            height: 20px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #334155;
+            transition: .3s;
+            border-radius: 20px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--accent-color);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(18px);
+        }
+
+        /* State Selectors */
+        .state-container {
+            max-height: 220px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px;
+            background: rgba(15, 23, 42, 0.4);
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .region-tab {
+            background: #1e293b;
+            color: var(--text-secondary);
+            border: 1px solid #334155;
+            padding: 5px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            flex: 1 1 auto;
+            text-align: center;
+        }
+
+        .region-tab:hover {
+            background: #334155;
+            color: var(--text-color);
+        }
+
+        .region-tab.active {
+            background: #3b82f6;
+            color: white;
+            border-color: #2563eb;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+        }
+
+        .state-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            user-select: none;
+            padding: 4px;
+            border-radius: 4px;
+            transition: background 0.2s;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .state-checkbox:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .state-checkbox input {
+            accent-color: var(--accent-color);
+        }
+
+        .shortcut-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            border-radius: 6px;
+            background: #1e293b;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.2s;
+            flex: 1;
+            text-align: center;
+        }
+
+        .btn-sm:hover, .btn-sm.active {
+            background: #334155;
+            border-color: var(--accent-color);
+        }
+
+        .btn-sm.active {
+            color: var(--accent-color);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        /* Refresh Button */
+        .refresh-btn {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            border: none;
+            color: white;
+            padding: 14px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px var(--accent-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .refresh-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px var(--accent-glow);
+        }
+
+        .refresh-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* Search input */
+        .search-bar {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-bar:focus {
+            border-color: var(--accent-color);
+        }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .stat-box {
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        /* Map Container */
+        #map-wrapper {
+            flex: 1;
+            height: 100%;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Floating HUD for measure tools */
+        #measure-hud {
+            position: absolute;
+            bottom: 24px;
+            right: 24px;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            padding: 12px 18px;
+            border-radius: 12px;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            font-size: 13px;
+            color: var(--text-primary);
+        }
+
+        /* Spinner */
+        .spinner {
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border-left-color: #fff;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Custom Popup Styling */
+        .leaflet-popup-content-wrapper {
+            background: #1e293b;
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            padding: 4px;
+        }
+
+        .leaflet-popup-tip {
+            background: #1e293b;
+        }
+
+        .popup-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 6px;
+        }
+
+        .popup-detail {
+            font-size: 12px;
+            margin-bottom: 4px;
+            color: var(--text-secondary);
+        }
+
+        .popup-detail strong {
+            color: var(--text-primary);
+        }
+
+        .popup-link {
+            display: inline-block;
+            margin-top: 4px;
+            color: var(--accent-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .popup-link:hover {
+            text-decoration: underline;
+        }
+
+        /* QR tooltip display on hover */
+        .qr-container {
+            position: relative;
+        }
+        
+        .qr-container:hover .qr-tooltip {
+            display: block !important;
+        }
+
+        /* --- Mobile-First & Responsive Layout --- */
+        .floating-hud-btn {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 12px 18px;
+            border-radius: 12px;
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .floating-hud-btn:hover {
+            background: rgba(30, 41, 59, 0.98);
+            border-color: var(--accent-color);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(59, 130, 246, 0.3);
+        }
+
+        .floating-hud-btn svg {
+            color: var(--accent-color);
+        }
+
+        .sidebar-close-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.2s;
+        }
+
+        .sidebar-close-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: var(--text-primary);
+        }
+
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 1500;
+            transition: opacity 0.3s;
+        }
+
+        .sidebar-backdrop.active {
+            display: block;
+        }
+
+        /* Desktop sidebar collapsible behavior */
+        @media (min-width: 769px) {
+            .sidebar.closed {
+                margin-left: -380px;
+            }
+            .sidebar-close-btn {
+                display: flex;
+            }
+            .sidebar.closed ~ #map-wrapper .floating-hud-btn {
+                display: flex;
+            }
+        }
+
+        /* Mobile Responsive Overrides */
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                width: 88%;
+                max-width: 360px;
+                z-index: 2000;
+                transform: translateX(-100%);
+                margin-left: 0 !important;
+                box-shadow: none;
+            }
+            .sidebar.open {
+                transform: translateX(0);
+                box-shadow: 15px 0 50px rgba(0, 0, 0, 0.85);
+            }
+            .header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .sidebar-close-btn {
+                display: flex !important;
+            }
+            /* Eliminate iOS auto-zoom on input tap */
+            .search-bar, select.search-bar, input[type="text"] {
+                font-size: 16px !important;
+                padding: 12px 14px;
+            }
+            /* Touch-friendly tabs */
+            .region-tab {
+                padding: 10px 6px;
+                font-size: 12px;
+                min-height: 40px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            /* Larger checkboxes for thumbs */
+            .state-checkbox {
+                padding: 10px 8px;
+                font-size: 13px;
+            }
+            .state-checkbox input {
+                width: 20px;
+                height: 20px;
+            }
+            .refresh-btn {
+                padding: 16px;
+                font-size: 16px;
+            }
+            /* Adjust floating HUD button for mobile */
+            .floating-hud-btn {
+                display: flex;
+                top: 12px;
+                right: 12px;
+                padding: 10px 14px;
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+    <div class="sidebar">
+        <div class="header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h1>SOTA & POTA</h1>
+                <p>Live Location Map & Finder</p>
+            </div>
+            <button class="sidebar-close-btn" onclick="toggleSidebar(false)" title="Close Dashboard">✕</button>
+        </div>
+
+        <div class="content-panel">
+            <!-- Layers -->
+            <div>
+                <div class="section-title">Spot Types</div>
+                <div class="panel-card toggle-group">
+                    <div class="toggle-item">
+                        <span class="toggle-label"><span class="dot dot-sota"></span>SOTA Summits</span>
+                        <label class="switch">
+                            <input type="checkbox" id="sota-toggle" checked onchange="savePreferences(); updateFilters()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-item">
+                        <span class="toggle-label"><span class="dot dot-pota"></span>POTA Parks</span>
+                        <label class="switch">
+                            <input type="checkbox" id="pota-toggle" checked onchange="savePreferences(); updateFilters()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-item">
+                        <span class="toggle-label"><span class="dot dot-combined"></span>Combined Sites</span>
+                        <label class="switch">
+                            <input type="checkbox" id="combined-toggle" checked onchange="savePreferences(); updateFilters()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ham Radio Filters -->
+            <div>
+                <div class="section-title">Ham Radio Filters</div>
+                <div class="panel-card" style="display: flex; flex-direction: column; gap: 12px;">
+                    <div>
+                        <div style="font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px;">Min SOTA Points</div>
+                        <select id="min-points-select" class="search-bar" onchange="savePreferences(); updateFilters();">
+                            <option value="0">All Points (0+)</option>
+                            <option value="2">&ge; 2 Points</option>
+                            <option value="4">&ge; 4 Points</option>
+                            <option value="6">&ge; 6 Points</option>
+                            <option value="8">&ge; 8 Points</option>
+                            <option value="10">10 Points Only</option>
+                        </select>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px;">Activations Filter</div>
+                        <select id="activations-filter-select" class="search-bar" onchange="savePreferences(); updateFilters();">
+                            <option value="all">All Activations</option>
+                            <option value="unactivated">0 - Unactivated Only</option>
+                            <option value="1">&ge; 1 Activation</option>
+                            <option value="5">&ge; 5 Activations</option>
+                            <option value="10">&ge; 10 Activations</option>
+                            <option value="50">&ge; 50 Activations</option>
+                            <option value="100">&ge; 100 Activations</option>
+                        </select>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px;">Min POTA QSOs</div>
+                        <select id="min-qsos-select" class="search-bar" onchange="savePreferences(); updateFilters();">
+                            <option value="0">All QSOs (0+)</option>
+                            <option value="100">&ge; 100 QSOs</option>
+                            <option value="500">&ge; 500 QSOs</option>
+                            <option value="1000">&ge; 1,000 QSOs</option>
+                            <option value="5000">&ge; 5,000 QSOs</option>
+                        </select>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px;">Activator Callsign Search</div>
+                        <input type="text" class="search-bar" id="activator-search-input" placeholder="e.g. KX0R, W0RTA..." oninput="savePreferences(); updateFilters();">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map Style -->
+            <div>
+                <div class="section-title">Map Style</div>
+                <div class="panel-card">
+                    <select id="map-style-select" class="search-bar" onchange="changeMapStyle(this.value)">
+                        <option value="dark">Dark Theme (CartoDB)</option>
+                        <option value="light">Light Theme (CartoDB)</option>
+                        <option value="osm">Standard Street Map (OSM)</option>
+                        <option value="topo">Detailed Topo Map (OpenTopo)</option>
+                        <option value="usgs">USGS Topo Map (US Only)</option>
+                        <option value="satellite">Satellite Imagery (Esri)</option>
+                        <option value="cyclosm">CyclOSM (All Trails & Paths)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Map Tools -->
+            <div>
+                <div class="section-title">Map Tools & Trails</div>
+                <div class="panel-card" style="display: flex; flex-direction: column; gap: 12px;">
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn-sm" id="measure-btn" onclick="toggleMeasureMode()">📐 Measure Dist</button>
+                        <button class="btn-sm" onclick="clearMeasurement()">🗑️ Clear</button>
+                    </div>
+                    <div class="toggle-item" style="margin-top: 4px;">
+                        <span class="toggle-label" style="font-weight: 600; color: #10b981;">🌲 USGS National Trails (US Only)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="usgs-trails-toggle" onchange="toggleOverlay('usgs_trails', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-item" style="margin-top: 4px;">
+                        <span class="toggle-label" style="font-weight: 600; color: #3b82f6;">🧭 All OSM Paths (CyclOSM Overlay)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="cyclosm-toggle" onchange="toggleOverlay('cyclosm', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-item" style="margin-top: 4px;">
+                        <span class="toggle-label">👣 Waymarked Hiking Overlay</span>
+                        <label class="switch">
+                            <input type="checkbox" id="trails-toggle" onchange="toggleOverlay('hiking', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-item" style="margin-top: 4px;">
+                        <span class="toggle-label">🚲 Waymarked Cycling Overlay</span>
+                        <label class="switch">
+                            <input type="checkbox" id="cycling-toggle" onchange="toggleOverlay('cycling', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-item" style="margin-top: 4px;">
+                        <span class="toggle-label">🚵 Waymarked MTB Overlay</span>
+                        <label class="switch">
+                            <input type="checkbox" id="mtb-toggle" onchange="toggleOverlay('mtb', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- States / Global Regions -->
+            <div>
+                <div class="section-title">🌍 Global Regions & Offline Sync</div>
+                <div class="panel-card" style="padding: 12px;">
+                    <div style="font-size: 11px; color: var(--text-secondary); margin-bottom: 8px;">
+                        Select regions to display on map and save offline.
+                    </div>
+                    <!-- Category Tabs -->
+                    <div class="region-tabs" id="region-tabs" style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px;">
+                        <button class="region-tab active" onclick="switchRegionTab('🇺🇸 US West & Rockies', this)">🇺🇸 US West</button>
+                        <button class="region-tab" onclick="switchRegionTab('🇺🇸 US East & Midwest', this)">🇺🇸 US East</button>
+                        <button class="region-tab" onclick="switchRegionTab('🇨🇦 Canada', this)">🇨🇦 Canada</button>
+                        <button class="region-tab" onclick="switchRegionTab('🇬🇧 UK & Ireland', this)">🇬🇧 UK & IRE</button>
+                        <button class="region-tab" onclick="switchRegionTab('🇪🇺 Europe', this)">🇪🇺 Europe</button>
+                        <button class="region-tab" onclick="switchRegionTab('🇦🇺 Australia & NZ', this)">🇦🇺 Oceania</button>
+                        <button class="region-tab" onclick="switchRegionTab('🌍 World & Asia', this)">🌍 World</button>
+                    </div>
+                    <div class="shortcut-buttons" style="margin-bottom: 8px;">
+                        <button class="btn-sm" onclick="setTabStates(true)">Select Tab</button>
+                        <button class="btn-sm" onclick="setTabStates(false)">Clear Tab</button>
+                        <button class="btn-sm" style="background: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3);" onclick="clearAllWorldwide()">Clear All Worldwide</button>
+                    </div>
+                    <div class="state-container" id="state-list">
+                        <!-- Filled dynamically based on selected tab -->
+                    </div>
+                    
+                    <!-- Quick Custom World Prefix adder -->
+                    <div style="margin-top: 12px; border-top: 1px dashed var(--border-color); padding-top: 10px;">
+                        <div style="font-size: 11px; font-weight: 600; color: #38bdf8; margin-bottom: 6px;">🌐 Search Any Country / Prefix Worldwide</div>
+                        <div style="display: flex; gap: 6px;">
+                            <input type="text" id="custom-global-input" class="search-bar" style="margin-bottom: 0; padding: 6px 10px; font-size: 12px;" placeholder="e.g. OH (Finland), ZS (S. Africa)...">
+                            <button class="btn-sm" style="white-space: nowrap; background: #0369a1; color: white; border: none; font-weight: 600;" onclick="addCustomGlobalRegion()">+ Add</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search -->
+            <div>
+                <div class="section-title">Filter Points</div>
+                <input type="text" class="search-bar" id="search-input" placeholder="Search by name or reference..." oninput="savePreferences(); updateFilters()">
+            </div>
+
+            <!-- Offline PWA Engine -->
+            <div>
+                <div class="section-title">📱 Offline Wilderness Mode</div>
+                <div class="panel-card" style="padding: 12px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                        <span id="offline-status-badge" style="font-size: 12px; font-weight: 700; color: #10b981; display: flex; align-items: center; gap: 6px;">
+                            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10b981;"></span> Online & Standalone
+                        </span>
+                        <span id="offline-db-count" style="font-size: 11px; color: var(--text-secondary);">0 offline items</span>
+                    </div>
+                    <button class="btn-sm" style="width: 100%; background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: white; padding: 8px; font-weight: 600; font-size: 12px;" onclick="syncOfflineDatabase()">📥 Download / Sync Offline DB</button>
+                    <div style="font-size: 10px; color: var(--text-secondary); margin-top: 6px; line-height: 1.3;">
+                        Saves selected states directly into phone memory (IndexedDB) for use without cell service.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <button class="refresh-btn" onclick="fetchData(true)">
+                <div class="spinner" id="btn-spinner"></div>
+                <span id="btn-text">Refresh Map Data</span>
+            </button>
+
+            <!-- Stats -->
+            <div>
+                <div class="section-title">Statistics</div>
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-value" id="stats-sota">0</div>
+                        <div class="stat-label">SOTA Summits</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="stats-pota">0</div>
+                        <div class="stat-label">POTA Parks</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="map-wrapper">
+        <button id="floating-menu-btn" class="floating-hud-btn" onclick="toggleSidebar(true)" title="Open Dashboard & Filters">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+            <span>Filters & Region</span>
+        </button>
+        <div id="map"></div>
+        <div id="measure-hud"></div>
+    </div>
+
+    <script>
+        function toggleSidebar(forceOpen) {
+            const sidebar = document.querySelector('.sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            const isMobile = window.innerWidth <= 768;
+            
+            let shouldOpen;
+            if (typeof forceOpen === 'boolean') {
+                shouldOpen = forceOpen;
+            } else {
+                shouldOpen = isMobile ? !sidebar.classList.contains('open') : sidebar.classList.contains('closed');
+            }
+
+            if (isMobile) {
+                if (shouldOpen) {
+                    sidebar.classList.add('open');
+                    if (backdrop) backdrop.classList.add('active');
+                } else {
+                    sidebar.classList.remove('open');
+                    if (backdrop) backdrop.classList.remove('active');
+                }
+            } else {
+                if (shouldOpen) {
+                    sidebar.classList.remove('closed');
+                } else {
+                    sidebar.classList.add('closed');
+                }
+            }
+            // Invalidate Leaflet map size after CSS transition completes
+            setTimeout(() => { if (typeof map !== 'undefined' && map) map.invalidateSize(); }, 300);
+        }
+        // --- Progressive Web App (PWA) & Service Worker Registration ---
+        if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').then(reg => {
+                    console.log('[PWA] ServiceWorker registered with scope:', reg.scope);
+                }).catch(err => {
+                    console.error('[PWA] ServiceWorker registration failed:', err);
+                });
+            });
+        } else if (window.location.protocol === 'file:') {
+            console.log("[PWA] Notice: Service Workers and Manifest require http/https protocol. Currently running directly from filesystem (file://).");
+        }
+
+        // --- Client-Side IndexedDB Offline Engine ---
+        const ActiMapDB = {
+            db: null,
+            async init() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open('actimap_offline_db', 1);
+                    request.onupgradeneeded = (e) => {
+                        const db = e.target.result;
+                        if (!db.objectStoreNames.contains('sota')) db.createObjectStore('sota', { keyPath: 'reference' });
+                        if (!db.objectStoreNames.contains('pota')) db.createObjectStore('pota', { keyPath: 'reference' });
+                        if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
+                    };
+                    request.onsuccess = (e) => {
+                        this.db = e.target.result;
+                        resolve(this.db);
+                    };
+                    request.onerror = (e) => reject(e.target.error);
+                });
+            },
+            async saveAll(sotaList, potaList) {
+                if (!this.db) await this.init();
+                const tx = this.db.transaction(['sota', 'pota', 'meta'], 'readwrite');
+                const sotaStore = tx.objectStore('sota');
+                const potaStore = tx.objectStore('pota');
+                const metaStore = tx.objectStore('meta');
+                
+                sotaList.forEach(item => sotaStore.put(item));
+                potaList.forEach(item => potaStore.put(item));
+                metaStore.put({ id: 'last_sync', timestamp: new Date().toISOString(), countSota: sotaList.length, countPota: potaList.length });
+                
+                return new Promise(resolve => {
+                    tx.oncomplete = () => {
+                        updateOfflineStatusDisplay();
+                        resolve();
+                    };
+                });
+            },
+            async loadAll() {
+                if (!this.db) await this.init();
+                const tx = this.db.transaction(['sota', 'pota'], 'readonly');
+                const sotaReq = tx.objectStore('sota').getAll();
+                const potaReq = tx.objectStore('pota').getAll();
+                return new Promise((resolve, reject) => {
+                    tx.oncomplete = () => resolve({ sota: sotaReq.result || [], pota: potaReq.result || [] });
+                    tx.onerror = () => reject(tx.error);
+                });
+            },
+            async getMeta() {
+                if (!this.db) await this.init();
+                return new Promise(resolve => {
+                    const req = this.db.transaction('meta', 'readonly').objectStore('meta').get('last_sync');
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+            }
+        };
+
+        async function updateOfflineStatusDisplay() {
+            const badge = document.getElementById('offline-status-badge');
+            const countEl = document.getElementById('offline-db-count');
+            if (!badge || !countEl) return;
+
+            const isOnline = navigator.onLine;
+            badge.innerHTML = isOnline 
+                ? `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10b981;"></span> Online & Standalone`
+                : `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b;"></span> 🌲 Wilderness Offline Mode`;
+            badge.style.color = isOnline ? '#10b981' : '#f59e0b';
+
+            try {
+                const meta = await ActiMapDB.getMeta();
+                if (meta) {
+                    countEl.textContent = `${meta.countSota} SOTA / ${meta.countPota} POTA Saved`;
+                } else {
+                    countEl.textContent = `0 offline items`;
+                }
+            } catch (err) {
+                countEl.textContent = `Offline DB Ready`;
+            }
+        }
+        window.addEventListener('online', updateOfflineStatusDisplay);
+        window.addEventListener('offline', updateOfflineStatusDisplay);
+
+        // --- Universal Global Registry ---
+        const GLOBAL_REGIONS = {
+            "🇺🇸 US West & Rockies": [
+                { id: "US-ID", name: "Idaho (ID)", potaLoc: "US-ID", sotaAssocs: ["W7I"] },
+                { id: "US-OR", name: "Oregon (OR)", potaLoc: "US-OR", sotaAssocs: ["W7O"] },
+                { id: "US-WA", name: "Washington (WA)", potaLoc: "US-WA", sotaAssocs: ["W7W"] },
+                { id: "US-MT", name: "Montana (MT)", potaLoc: "US-MT", sotaAssocs: ["W7M"] },
+                { id: "US-WY", name: "Wyoming (WY)", potaLoc: "US-WY", sotaAssocs: ["W7Y"] },
+                { id: "US-CO", name: "Colorado (CO)", potaLoc: "US-CO", sotaAssocs: ["W0C"] },
+                { id: "US-UT", name: "Utah (UT)", potaLoc: "US-UT", sotaAssocs: ["W7U"] },
+                { id: "US-NV", name: "Nevada (NV)", potaLoc: "US-NV", sotaAssocs: ["W7N"] },
+                { id: "US-AZ", name: "Arizona (AZ)", potaLoc: "US-AZ", sotaAssocs: ["W7A"] },
+                { id: "US-NM", name: "New Mexico (NM)", potaLoc: "US-NM", sotaAssocs: ["W5N"] },
+                { id: "US-AK", name: "Alaska (AK)", potaLoc: "US-AK", sotaAssocs: ["KL"] },
+                { id: "US-HI", name: "Hawaii (HI)", potaLoc: "US-HI", sotaAssocs: ["KH6"] }
+            ],
+            "🇺🇸 US East & Midwest": [
+                { id: "US-CA", name: "California (CA)", potaLoc: "US-CA", sotaAssocs: ["W6"] },
+                { id: "US-TX", name: "Texas (TX)", potaLoc: "US-TX", sotaAssocs: ["W5T"] },
+                { id: "US-FL", name: "Florida (FL)", potaLoc: "US-FL", sotaAssocs: ["W4F"] },
+                { id: "US-NY", name: "New York (NY)", potaLoc: "US-NY", sotaAssocs: ["W2"] },
+                { id: "US-PA", name: "Pennsylvania (PA)", potaLoc: "US-PA", sotaAssocs: ["W3"] },
+                { id: "US-NC", name: "North Carolina (NC)", potaLoc: "US-NC", sotaAssocs: ["W4C"] },
+                { id: "US-GA", name: "Georgia (GA)", potaLoc: "US-GA", sotaAssocs: ["W4G"] },
+                { id: "US-VA", name: "Virginia (VA)", potaLoc: "US-VA", sotaAssocs: ["W4V"] },
+                { id: "US-TN", name: "Tennessee (TN)", potaLoc: "US-TN", sotaAssocs: ["W4T"] },
+                { id: "US-ME", name: "New England (ME/NH/VT/MA)", potaLoc: "US-ME", sotaAssocs: ["W1"] },
+                { id: "US-OH", name: "Ohio (OH)", potaLoc: "US-OH", sotaAssocs: ["W8O"] },
+                { id: "US-MI", name: "Michigan (MI)", potaLoc: "US-MI", sotaAssocs: ["W8M"] },
+                { id: "US-WV", name: "West Virginia (WV)", potaLoc: "US-WV", sotaAssocs: ["W8V"] },
+                { id: "US-WI", name: "Wisconsin (WI)", potaLoc: "US-WI", sotaAssocs: ["W9"] },
+                { id: "US-MO", name: "Missouri (MO)", potaLoc: "US-MO", sotaAssocs: ["W0M"] },
+                { id: "US-SD", name: "South Dakota (SD)", potaLoc: "US-SD", sotaAssocs: ["W0D"] }
+            ],
+            "🇨🇦 Canada": [
+                { id: "CA-AB", name: "Alberta (VE6)", potaLoc: "CA-AB", sotaAssocs: ["VE6"] },
+                { id: "CA-BC", name: "British Columbia (VE7)", potaLoc: "CA-BC", sotaAssocs: ["VE7"] },
+                { id: "CA-ON", name: "Ontario (VE3)", potaLoc: "CA-ON", sotaAssocs: ["VE3"] },
+                { id: "CA-QC", name: "Quebec (VE2)", potaLoc: "CA-QC", sotaAssocs: ["VE2"] },
+                { id: "CA-NS", name: "Nova Scotia (VE1)", potaLoc: "CA-NS", sotaAssocs: ["VE1"] },
+                { id: "CA-NB", name: "New Brunswick (VE1)", potaLoc: "CA-NB", sotaAssocs: ["VE1"] },
+                { id: "CA-MB", name: "Manitoba (VE4)", potaLoc: "CA-MB", sotaAssocs: ["VE4"] },
+                { id: "CA-SK", name: "Saskatchewan (VE5)", potaLoc: "CA-SK", sotaAssocs: ["VE5"] },
+                { id: "CA-NL", name: "Newfoundland (VO1/VO2)", potaLoc: "CA-NL", sotaAssocs: ["VO1"] },
+                { id: "CA-YT", name: "Yukon (VY1)", potaLoc: "CA-YT", sotaAssocs: ["VY1"] }
+            ],
+            "🇬🇧 UK & Ireland": [
+                { id: "GB-ENG", name: "England (G/M/P)", potaLoc: "GB-ENG", sotaAssocs: ["G"] },
+                { id: "GB-SCT", name: "Scotland (GM)", potaLoc: "GB-SCT", sotaAssocs: ["GM"] },
+                { id: "GB-WLS", name: "Wales (GW)", potaLoc: "GB-WLS", sotaAssocs: ["GW"] },
+                { id: "GB-NIR", name: "Northern Ireland (GI)", potaLoc: "GB-NIR", sotaAssocs: ["GI"] },
+                { id: "GB-IOM", name: "Isle of Man (GD)", potaLoc: "IM-IM", sotaAssocs: ["GD"] },
+                { id: "IE-IE", name: "Ireland (EI)", potaLoc: "IE-IE", sotaAssocs: ["EI"] }
+            ],
+            "🇪🇺 Europe": [
+                { id: "DE", name: "Germany (DL/DM)", potaLoc: "DE", sotaAssocs: ["DL", "DM"], isCountryMultiLoc: true, potaLocs: ["DE-BY", "DE-BW", "DE-HE", "DE-NW", "DE-SN", "DE-RP", "DE-TH", "DE-NI", "DE-SH"] },
+                { id: "FR", name: "France (F/FL)", potaLoc: "FR", sotaAssocs: ["FL", "F"], isCountryMultiLoc: true, potaLocs: ["FR-ARA", "FR-PAC", "FR-OCC", "FR-NAQ", "FR-COR", "FR-BRE", "FR-GES"] },
+                { id: "ES", name: "Spain (EA)", potaLoc: "ES", sotaAssocs: ["EA1", "EA2", "EA3", "EA4", "EA5", "EA7", "EA8"], isCountryMultiLoc: true, potaLocs: ["ES-AN", "ES-AR", "ES-AS", "ES-CB", "ES-CL", "ES-CM", "ES-CT", "ES-GA", "ES-MD", "ES-NC", "ES-PV", "ES-VC"] },
+                { id: "CH", name: "Switzerland (HB9)", potaLoc: "CH", sotaAssocs: ["HB"], isCountryMultiLoc: true, potaLocs: ["CH-BE", "CH-GR", "CH-VS", "CH-TI", "CH-VD", "CH-ZH", "CH-SG"] },
+                { id: "AT", name: "Austria (OE)", potaLoc: "AT", sotaAssocs: ["OE"], isCountryMultiLoc: true, potaLocs: ["AT-1", "AT-2", "AT-3", "AT-4", "AT-5", "AT-6", "AT-7", "AT-8", "AT-9"] },
+                { id: "IT", name: "Italy (I/IN)", potaLoc: "IT", sotaAssocs: ["I", "IN3", "IS0"], isCountryMultiLoc: true, potaLocs: ["IT-21", "IT-23", "IT-25", "IT-32", "IT-34", "IT-36", "IT-42", "IT-45", "IT-52", "IT-55", "IT-62", "IT-65", "IT-72", "IT-75", "IT-77", "IT-78", "IT-82", "IT-88"] },
+                { id: "NO", name: "Norway (LA)", potaLoc: "NO", sotaAssocs: ["LA"], isCountryMultiLoc: true, potaLocs: ["NO-03", "NO-11", "NO-15", "NO-18", "NO-30", "NO-34", "NO-38", "NO-42", "NO-46", "NO-50", "NO-54"] },
+                { id: "SE", name: "Sweden (SM)", potaLoc: "SE", sotaAssocs: ["SM"], isCountryMultiLoc: true, potaLocs: ["SE-AB", "SE-C", "SE-D", "SE-E", "SE-F", "SE-G", "SE-H", "SE-I", "SE-K", "SE-M", "SE-N", "SE-O", "SE-S", "SE-T", "SE-U", "SE-W", "SE-X", "SE-Y", "SE-Z", "SE-AC", "SE-BD"] },
+                { id: "PL", name: "Poland (SP)", potaLoc: "PL", sotaAssocs: ["SP"], isCountryMultiLoc: true, potaLocs: ["PL-DS", "PL-KP", "PL-LU", "PL-LB", "PL-LD", "PL-MA", "PL-MZ", "PL-OP", "PL-PK", "PL-PD", "PL-PM", "PL-SL", "PL-SK", "PL-WN", "PL-WP", "PL-ZP"] },
+                { id: "PT", name: "Portugal (CT)", potaLoc: "PT", sotaAssocs: ["CT"], isCountryMultiLoc: true, potaLocs: ["PT-01", "PT-02", "PT-03", "PT-04", "PT-05", "PT-06", "PT-07", "PT-08", "PT-09", "PT-10", "PT-11", "PT-12", "PT-13", "PT-14", "PT-15", "PT-16", "PT-17", "PT-18", "PT-20", "PT-30"] },
+                { id: "NL", name: "Netherlands (PA)", potaLoc: "NL", sotaAssocs: ["PA"], isCountryMultiLoc: true, potaLocs: ["NL-DR", "NL-FL", "NL-FR", "NL-GE", "NL-GR", "NL-LI", "NL-NB", "NL-NH", "NL-OV", "NL-UT", "NL-ZE", "NL-ZH"] }
+            ],
+            "🇦🇺 Australia & NZ": [
+                { id: "AU-NSW", name: "New South Wales (VK2)", potaLoc: "AU-NSW", sotaAssocs: ["VK2"] },
+                { id: "AU-VIC", name: "Victoria (VK3)", potaLoc: "AU-VIC", sotaAssocs: ["VK3"] },
+                { id: "AU-QLD", name: "Queensland (VK4)", potaLoc: "AU-QLD", sotaAssocs: ["VK4"] },
+                { id: "AU-SA", name: "South Australia (VK5)", potaLoc: "AU-SA", sotaAssocs: ["VK5"] },
+                { id: "AU-WA", name: "Western Australia (VK6)", potaLoc: "AU-WA", sotaAssocs: ["VK6"] },
+                { id: "AU-TAS", name: "Tasmania (VK7)", potaLoc: "AU-TAS", sotaAssocs: ["VK7"] },
+                { id: "AU-ACT", name: "Australian Capital (VK1)", potaLoc: "AU-ACT", sotaAssocs: ["VK1"] },
+                { id: "NZ", name: "New Zealand (ZL)", potaLoc: "NZ", sotaAssocs: ["ZL1", "ZL3"], isCountryMultiLoc: true, potaLocs: ["NZ-AUK", "NZ-BOP", "NZ-CAN", "NZ-GIS", "NZ-HKB", "NZ-MWT", "NZ-MBH", "NZ-NSN", "NZ-NTL", "NZ-OTA", "NZ-STL", "NZ-TKI", "NZ-TAS", "NZ-WKO", "NZ-WGN", "NZ-WTC"] }
+            ],
+            "🌍 World & Asia": [
+                { id: "JP", name: "Japan (JA)", potaLoc: "JP", sotaAssocs: ["JA", "JA5", "JA6", "JA8"], isCountryMultiLoc: true, potaLocs: ["JP-01", "JP-02", "JP-03", "JP-04", "JP-05", "JP-06", "JP-07", "JP-08", "JP-09", "JP-10", "JP-11", "JP-12", "JP-13", "JP-14", "JP-15", "JP-16", "JP-17", "JP-18", "JP-19", "JP-20", "JP-21", "JP-22", "JP-23", "JP-24", "JP-25", "JP-26", "JP-27", "JP-28", "JP-29", "JP-30", "JP-31", "JP-32", "JP-33", "JP-34", "JP-35", "JP-36", "JP-37", "JP-38", "JP-39", "JP-40", "JP-41", "JP-42", "JP-43", "JP-44", "JP-45", "JP-46", "JP-47"] },
+                { id: "KR", name: "South Korea (HL)", potaLoc: "KR", sotaAssocs: ["HL"], isCountryMultiLoc: true, potaLocs: ["KR-11", "KR-26", "KR-27", "KR-28", "KR-29", "KR-30", "KR-31", "KR-41", "KR-42", "KR-43", "KR-44", "KR-45", "KR-46", "KR-47", "KR-48", "KR-49", "KR-50"] },
+                { id: "TW", name: "Taiwan (BV)", potaLoc: "TW", sotaAssocs: ["BV"], isCountryMultiLoc: true, potaLocs: ["TW-CHA", "TW-CYI", "TW-CYQ", "TW-HSZ", "TW-HSQ", "TW-HUA", "TW-ILA", "TW-KEE", "TW-KHH", "TW-KIN", "TW-LIE", "TW-MIA", "TW-NAN", "TW-NEW", "TW-PEN", "TW-PIF", "TW-TAO", "TW-TNN", "TW-TPE", "TW-TTT", "TW-YUN"] },
+                { id: "ZA", name: "South Africa (ZS)", potaLoc: "ZA", sotaAssocs: ["ZS"], isCountryMultiLoc: true, potaLocs: ["ZA-EC", "ZA-FS", "ZA-GP", "ZA-KZN", "ZA-LP", "ZA-MP", "ZA-NC", "ZA-NW", "ZA-WC"] },
+                { id: "BR", name: "Brazil (PY)", potaLoc: "BR", sotaAssocs: ["PY"], isCountryMultiLoc: true, potaLocs: ["BR-AC", "BR-AL", "BR-AM", "BR-AP", "BR-BA", "BR-CE", "BR-DF", "BR-ES", "BR-GO", "BR-MA", "BR-MG", "BR-MS", "BR-MT", "BR-PA", "BR-PB", "BR-PE", "BR-PI", "BR-PR", "BR-RJ", "BR-RN", "BR-RO", "BR-RR", "BR-RS", "BR-SC", "BR-SE", "BR-SP", "BR-TO"] },
+                { id: "AR", name: "Argentina (LU)", potaLoc: "AR", sotaAssocs: ["LU"], isCountryMultiLoc: true, potaLocs: ["AR-A", "AR-B", "AR-C", "AR-D", "AR-E", "AR-F", "AR-G", "AR-H", "AR-J", "AR-K", "AR-L", "AR-M", "AR-N", "AR-P", "AR-Q", "AR-R", "AR-S", "AR-T", "AR-U", "AR-V", "AR-W", "AR-X", "AR-Y", "AR-Z"] }
+            ]
+        };
+
+        // Flat lookup map by ID
+        const GLOBAL_REGION_BY_ID = {};
+        Object.values(GLOBAL_REGIONS).flat().forEach(r => { GLOBAL_REGION_BY_ID[r.id] = r; });
+
+        // Persistent selection state
+        window.activeSelectedRegions = new Set(['US-ID']);
+        window.currentRegionTab = '🇺🇸 US West & Rockies';
+
+        function switchRegionTab(tabName, btnElement) {
+            window.currentRegionTab = tabName;
+            document.querySelectorAll('#region-tabs .region-tab').forEach(btn => btn.classList.remove('active'));
+            if (btnElement) btnElement.classList.add('active');
+            renderRegionList();
+        }
+
+        function renderRegionList() {
+            const stateListDiv = document.getElementById('state-list');
+            if (!stateListDiv) return;
+            stateListDiv.innerHTML = '';
+            
+            const regions = GLOBAL_REGIONS[window.currentRegionTab] || [];
+            regions.forEach(reg => {
+                const label = document.createElement('label');
+                label.className = 'state-checkbox';
+                label.title = reg.name;
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.value = reg.id;
+                checkbox.checked = window.activeSelectedRegions.has(reg.id);
+                
+                checkbox.onchange = () => {
+                    if (checkbox.checked) {
+                        window.activeSelectedRegions.add(reg.id);
+                    } else {
+                        window.activeSelectedRegions.delete(reg.id);
+                    }
+                    savePreferences();
+                    fetchData(false);
+                };
+                
+                label.appendChild(checkbox);
+                label.appendChild(document.createTextNode(reg.name));
+                stateListDiv.appendChild(label);
+            });
+        }
+
+        function setTabStates(checked) {
+            const regions = GLOBAL_REGIONS[window.currentRegionTab] || [];
+            regions.forEach(reg => {
+                if (checked) window.activeSelectedRegions.add(reg.id);
+                else window.activeSelectedRegions.delete(reg.id);
+            });
+            renderRegionList();
+            savePreferences();
+            fetchData(false);
+        }
+
+        function clearAllWorldwide() {
+            window.activeSelectedRegions.clear();
+            renderRegionList();
+            savePreferences();
+            fetchData(false);
+        }
+
+        function addCustomGlobalRegion() {
+            const input = document.getElementById('custom-global-input');
+            if (!input) return;
+            const val = input.value.trim().toUpperCase();
+            if (!val) {
+                alert("Please enter a country prefix or SOTA association code (e.g. OH, ZS, S5, PY).");
+                return;
+            }
+            if (!GLOBAL_REGION_BY_ID[val]) {
+                const customObj = { id: val, name: `Custom (${val})`, potaLoc: val, sotaAssocs: [val] };
+                if (!GLOBAL_REGIONS['🌍 World & Asia']) GLOBAL_REGIONS['🌍 World & Asia'] = [];
+                GLOBAL_REGIONS['🌍 World & Asia'].unshift(customObj);
+                GLOBAL_REGION_BY_ID[val] = customObj;
+            }
+            window.activeSelectedRegions.add(val);
+            input.value = '';
+            switchRegionTab('🌍 World & Asia', document.querySelectorAll('#region-tabs .region-tab')[6]);
+            savePreferences();
+            fetchData(false);
+        }
+
+        async function syncOfflineDatabase(silent = false) {
+            const selectedIds = Array.from(window.activeSelectedRegions);
+
+            if (selectedIds.length === 0) {
+                if (!silent) alert("Please select at least one region or country to sync for offline use.");
+                return;
+            }
+
+            const spinner = document.getElementById('btn-spinner');
+            const btnText = document.getElementById('btn-text');
+            spinner.style.display = 'block';
+            btnText.textContent = 'Fetching Live APIs...';
+
+            try {
+                let fetchedSota = [];
+                let fetchedPota = [];
+                let serverSuccess = false;
+
+                if (window.location.protocol !== 'file:') {
+                    try {
+                        const res = await fetch(`/api/data?states=${selectedIds.join(',')}&refresh=true`);
+                        if (res.ok) {
+                            const data = await res.json();
+                            fetchedSota = data.sota || [];
+                            fetchedPota = data.pota || [];
+                            serverSuccess = true;
+                        }
+                    } catch (e) { console.log("[PWA] Standalone/Offline mode: Python backend unreachable."); }
+                }
+
+                if (!serverSuccess) {
+                    console.log("[PWA] Standalone mode: Fetching live APIs directly from browser for global regions...");
+                    for (const regId of selectedIds) {
+                        const regObj = GLOBAL_REGION_BY_ID[regId] || { id: regId, name: regId, potaLoc: regId, sotaAssocs: [regId] };
+                        
+                        // 1. Fetch POTA directly from pota.app
+                        const potaLocsToFetch = regObj.isCountryMultiLoc ? (regObj.potaLocs || [regObj.potaLoc]) : [regObj.potaLoc];
+                        for (const locCode of potaLocsToFetch) {
+                            try {
+                                const pRes = await fetch(`https://api.pota.app/location/parks/${locCode}`);
+                                if (pRes.ok) {
+                                    const pData = await pRes.json();
+                                    pData.forEach(p => {
+                                        if (p.latitude && p.longitude) {
+                                            fetchedPota.push({
+                                                reference: p.reference,
+                                                name: p.name,
+                                                latitude: parseFloat(p.latitude),
+                                                longitude: parseFloat(p.longitude),
+                                                locationDesc: p.locationDesc || locCode,
+                                                grid: p.grid || "",
+                                                activations: parseInt(p.activations || "0", 10),
+                                                qsos: parseInt(p.qsos || "0", 10),
+                                                attempts: parseInt(p.attempts || "0", 10),
+                                                last_activator: p.last_activator || "",
+                                                link: `https://pota.app/#/park/${p.reference}`,
+                                                type: 'POTA'
+                                            });
+                                        }
+                                    });
+                                }
+                            } catch (err) { console.warn("POTA fetch failed for " + locCode, err); }
+                        }
+
+                        // 2. Fetch SOTA directly from sota.org.uk
+                        const assocs = regObj.sotaAssocs || [regId];
+                        for (const assoc of assocs) {
+                            try {
+                                const aRes = await fetch(`https://api2.sota.org.uk/api/associations/${assoc}`);
+                                if (aRes.ok) {
+                                    const aData = await aRes.json();
+                                    const regions = aData.regions || [];
+                                    
+                                    // Fetch all regions concurrently for speed!
+                                    const regionPromises = regions.map(reg => {
+                                        return fetch(`https://api2.sota.org.uk/api/regions/${assoc}/${reg.regionCode}`)
+                                            .then(r => r.ok ? r.json() : null)
+                                            .catch(() => null);
+                                    });
+                                    
+                                    const rDatas = await Promise.all(regionPromises);
+                                    rDatas.forEach(rData => {
+                                        if (!rData || !rData.summits) return;
+                                        rData.summits.forEach(s => {
+                                            if (s.latitude && s.longitude) {
+                                                fetchedSota.push({
+                                                    reference: s.summitCode,
+                                                    name: s.name,
+                                                    latitude: parseFloat(s.latitude),
+                                                    longitude: parseFloat(s.longitude),
+                                                    elevation_m: s.altM,
+                                                    elevation_ft: s.altFt,
+                                                    points: s.points,
+                                                    activations: parseInt(s.activationCount ?? s.activations ?? "0", 10) || 0,
+                                                    locator: s.locator || "",
+                                                    last_activator: s.activationCall || "",
+                                                    last_activated_date: s.activationDate ? s.activationDate.split('T')[0] : "",
+                                                    link: `https://summits.sota.org.uk/summit/${s.summitCode}`,
+                                                    type: 'SOTA'
+                                                });
+                                            }
+                                        });
+                                    });
+                                }
+                            } catch (err) { console.warn("SOTA fetch failed for assoc " + assoc, err); }
+                        }
+                    }
+                    // Load old data from IndexedDB if offline and live fetch failed
+                    const oldData = await ActiMapDB.loadAll();
+                    if (fetchedSota.length === 0) fetchedSota = oldData.sota;
+                    if (fetchedPota.length === 0) fetchedPota = oldData.pota;
+                }
+
+                await ActiMapDB.saveAll(fetchedSota, fetchedPota);
+                rawSotaData = fetchedSota;
+                rawPotaData = fetchedPota;
+                updateFilters();
+                if (!silent) {
+                    alert(`✅ Offline Sync Complete!\nSaved ${fetchedSota.length} SOTA Summits and ${fetchedPota.length} POTA Parks worldwide to your device memory.`);
+                }
+            } catch (err) {
+                console.error(err);
+                if (!silent) alert("Offline database sync failed: " + err.message);
+            } finally {
+                spinner.style.display = 'none';
+                btnText.textContent = 'Refresh Map Data';
+                updateOfflineStatusDisplay();
+            }
+        }
+
+        // Clipboard function for popups
+        function copyToClipboard(text, btn) {
+            navigator.clipboard.writeText(text).then(() => {
+                const originalText = btn.textContent;
+                btn.textContent = 'Copied!';
+                btn.style.color = '#10b981';
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.style.color = '';
+                }, 1500);
+            }).catch(err => {
+                console.error("Clipboard copy failed: ", err);
+            });
+        }
+
+        function savePreferences() {
+            const selectedStates = Array.from(window.activeSelectedRegions);
+            const prefs = {
+                selectedStates: selectedStates,
+                sota: document.getElementById('sota-toggle').checked,
+                pota: document.getElementById('pota-toggle').checked,
+                combined: document.getElementById('combined-toggle').checked,
+                mapStyle: document.getElementById('map-style-select').value,
+                usgsTrails: document.getElementById('usgs-trails-toggle').checked,
+                cyclosmOverlay: document.getElementById('cyclosm-toggle').checked,
+                trails: document.getElementById('trails-toggle').checked,
+                cycling: document.getElementById('cycling-toggle').checked,
+                mtb: document.getElementById('mtb-toggle').checked,
+                minPoints: document.getElementById('min-points-select').value,
+                activationsFilter: document.getElementById('activations-filter-select').value,
+                minQsos: document.getElementById('min-qsos-select').value,
+                activatorSearch: document.getElementById('activator-search-input').value,
+                searchQuery: document.getElementById('search-input').value
+            };
+            localStorage.setItem('sota_pota_app_prefs', JSON.stringify(prefs));
+        }
+
+        function loadPreferences() {
+            const saved = localStorage.getItem('sota_pota_app_prefs');
+            if (!saved) return;
+            try {
+                const prefs = JSON.parse(saved);
+                if (prefs.selectedStates && Array.isArray(prefs.selectedStates) && prefs.selectedStates.length > 0) {
+                    window.activeSelectedRegions = new Set(prefs.selectedStates);
+                }
+                if (prefs.sota !== undefined) document.getElementById('sota-toggle').checked = prefs.sota;
+                if (prefs.pota !== undefined) document.getElementById('pota-toggle').checked = prefs.pota;
+                if (prefs.combined !== undefined) document.getElementById('combined-toggle').checked = prefs.combined;
+                if (prefs.mapStyle) {
+                    document.getElementById('map-style-select').value = prefs.mapStyle;
+                    changeMapStyle(prefs.mapStyle, false);
+                }
+                if (prefs.usgsTrails !== undefined) {
+                    document.getElementById('usgs-trails-toggle').checked = prefs.usgsTrails;
+                    toggleOverlay('usgs_trails', prefs.usgsTrails, false);
+                }
+                if (prefs.cyclosmOverlay !== undefined) {
+                    document.getElementById('cyclosm-toggle').checked = prefs.cyclosmOverlay;
+                    toggleOverlay('cyclosm', prefs.cyclosmOverlay, false);
+                }
+                if (prefs.trails !== undefined) {
+                    document.getElementById('trails-toggle').checked = prefs.trails;
+                    toggleOverlay('hiking', prefs.trails, false);
+                }
+                if (prefs.cycling !== undefined) {
+                    document.getElementById('cycling-toggle').checked = prefs.cycling;
+                    toggleOverlay('cycling', prefs.cycling, false);
+                }
+                if (prefs.mtb !== undefined) {
+                    document.getElementById('mtb-toggle').checked = prefs.mtb;
+                    toggleOverlay('mtb', prefs.mtb, false);
+                }
+                if (prefs.minPoints !== undefined) document.getElementById('min-points-select').value = prefs.minPoints;
+                if (prefs.activationsFilter !== undefined) document.getElementById('activations-filter-select').value = prefs.activationsFilter;
+                if (prefs.minQsos !== undefined) document.getElementById('min-qsos-select').value = prefs.minQsos;
+                if (prefs.activatorSearch !== undefined) document.getElementById('activator-search-input').value = prefs.activatorSearch;
+                if (prefs.searchQuery !== undefined) document.getElementById('search-input').value = prefs.searchQuery;
+            } catch(e) {
+                console.error("Error loading preferences from localStorage:", e);
+            }
+        }
+
+        // Define map style layers
+        const MAP_STYLES = {
+            'dark': L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+            }),
+            'light': L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+            }),
+            'osm': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }),
+            'topo': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                attribution: 'Map data: &copy; OSM contributors, SRTM | Map style: &copy; OpenTopoMap (CC-BY-SA)'
+            }),
+            'usgs': L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/WMTS/tile/1.0.0/USGSTopo/default/default028mm/{z}/{y}/{x}.png', {
+                attribution: 'Map data &copy; USGS The National Map'
+            }),
+            'satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+            }),
+            'cyclosm': L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', {
+                attribution: 'All Paths & Trails &copy; CyclOSM / OpenStreetMap'
+            })
+        };
+
+        const OVERLAYS = {
+            'usgs_trails': L.tileLayer.wms('https://partnerships.nationalmap.gov/arcgis/services/USGSTrails/MapServer/WMSServer', {
+                layers: '0',
+                format: 'image/png',
+                transparent: true,
+                attribution: 'USGS National Digital Trails & USFS'
+            }),
+            'cyclosm': L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', {
+                opacity: 0.75,
+                attribution: 'All Trails & Paths &copy; CyclOSM / OpenStreetMap'
+            }),
+            'hiking': L.tileLayer('https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', {
+                attribution: 'Hiking Trails &copy; Waymarked Trails (CC-BY-SA)'
+            }),
+            'cycling': L.tileLayer('https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png', {
+                attribution: 'Cycling Routes &copy; Waymarked Trails (CC-BY-SA)'
+            }),
+            'mtb': L.tileLayer('https://tile.waymarkedtrails.org/mtb/{z}/{x}/{y}.png', {
+                attribution: 'MTB Trails &copy; Waymarked Trails (CC-BY-SA)'
+            })
+        };
+
+        let currentTileLayer = MAP_STYLES['dark'];
+
+        // Initialize Leaflet Map
+        const map = new L.Map('map', {
+            center: [39.8283, -98.5795],
+            zoom: 4,
+            layers: [currentTileLayer]
+        });
+
+        function changeMapStyle(style, save = true) {
+            map.removeLayer(currentTileLayer);
+            currentTileLayer = MAP_STYLES[style] || MAP_STYLES['dark'];
+            map.addLayer(currentTileLayer);
+            if (save) savePreferences();
+        }
+
+        function toggleOverlay(type, show, save = true) {
+            const layer = OVERLAYS[type];
+            if (layer) {
+                if (show) {
+                    map.addLayer(layer);
+                } else {
+                    map.removeLayer(layer);
+                }
+            }
+            if (save) savePreferences();
+        }
+
+        // --- Distance Measuring Tool ---
+        let measureMode = false;
+        let measurePoints = [];
+        let measureLine = null;
+        let measureMarkers = [];
+
+        function toggleMeasureMode() {
+            measureMode = !measureMode;
+            const btn = document.getElementById('measure-btn');
+            if (measureMode) {
+                btn.classList.add('active');
+                btn.textContent = '📐 Measuring...';
+                map.getContainer().style.cursor = 'crosshair';
+            } else {
+                btn.classList.remove('active');
+                btn.textContent = '📐 Measure Dist';
+                map.getContainer().style.cursor = '';
+            }
+        }
+
+        function clearMeasurement() {
+            measurePoints = [];
+            if (measureLine) {
+                map.removeLayer(measureLine);
+                measureLine = null;
+            }
+            measureMarkers.forEach(m => map.removeLayer(m));
+            measureMarkers = [];
+            clearRoute();
+            document.getElementById('measure-hud').style.display = 'none';
+        }
+
+        let activeRouteLine = null;
+        let activeRouteStartMarker = null;
+        let clickRouteTarget = null;
+
+        function routeFromGPS(targetLat, targetLon, targetName) {
+            const hud = document.getElementById('measure-hud');
+            hud.style.display = 'block';
+            hud.innerHTML = `<strong>🧭 Locating GPS...</strong> Please allow location access in your browser. <span style="margin-left: 12px; cursor: pointer; color: #ef4444; text-decoration: underline;" onclick="clearRoute()">Cancel</span>`;
+
+            if (!navigator.geolocation) {
+                alert("Geolocation is not supported by your browser. Try picking a starting point on the map instead!");
+                clearRoute();
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition((pos) => {
+                const userLat = pos.coords.latitude;
+                const userLon = pos.coords.longitude;
+                calculateBRoute(userLat, userLon, targetLat, targetLon, targetName, "My GPS Position");
+            }, (err) => {
+                let msg = "Could not get your GPS location.";
+                if (err.code === 1) msg = "Location access denied. Try picking a trailhead on the map instead!";
+                hud.innerHTML = `<strong>⚠️ ${msg}</strong> <span style="margin-left: 12px; cursor: pointer; color: #ef4444; text-decoration: underline;" onclick="clearRoute()">Close</span>`;
+            }, { enableHighAccuracy: true, timeout: 10000 });
+        }
+
+        function startClickRoute(targetLat, targetLon, targetName) {
+            window.clickRouteTarget = { lat: targetLat, lon: targetLon, name: targetName };
+            map.closePopup();
+            map.getContainer().style.cursor = 'crosshair';
+            const hud = document.getElementById('measure-hud');
+            hud.style.display = 'block';
+            hud.innerHTML = `<strong>📍 Click any trailhead, parking lot, or starting point on the map</strong> to calculate the hiking route to ${targetName}. <span style="margin-left: 12px; cursor: pointer; color: #ef4444; text-decoration: underline;" onclick="clearRoute()">Cancel</span>`;
+        }
+
+        async function calculateBRoute(startLat, startLon, endLat, endLon, targetName, originName) {
+            const hud = document.getElementById('measure-hud');
+            hud.style.display = 'block';
+            hud.innerHTML = `<strong>⏳ Calculating shortest hiking path to ${targetName}...</strong> <span style="margin-left: 12px; cursor: pointer; color: #ef4444; text-decoration: underline;" onclick="clearRoute()">Cancel</span>`;
+
+            try {
+                const url = `https://brouter.de/brouter?lonlats=${startLon},${startLat};${endLon},${endLat}&profile=hiking-mountain&alternativeidx=0&format=geojson`;
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("Routing API returned status " + response.status);
+                const geojson = await response.json();
+
+                if (!geojson.features || geojson.features.length === 0) {
+                    throw new Error("No hiking route found between these coordinates.");
+                }
+
+                const feature = geojson.features[0];
+                const props = feature.properties || {};
+                const distMeters = parseInt(props['track-length'] || "0", 10);
+                const ascendMeters = parseInt(props['filtered ascend'] || props['plain-ascend'] || "0", 10);
+                const timeSeconds = parseInt(props['total-time'] || "0", 10);
+
+                const distKm = (distMeters / 1000).toFixed(2);
+                const distMiles = (distMeters / 1609.34).toFixed(2);
+                const ascendFt = Math.round(ascendMeters * 3.28084);
+
+                let timeStr = "";
+                if (timeSeconds > 0) {
+                    const hrs = Math.floor(timeSeconds / 3600);
+                    const mins = Math.round((timeSeconds % 3600) / 60);
+                    timeStr = hrs > 0 ? `${hrs} hr ${mins} min` : `${mins} min`;
+                }
+
+                clearRoute(); // Clear any existing route
+                const coords = feature.geometry.coordinates.map(pt => [pt[1], pt[0]]);
+                
+                activeRouteLine = L.polyline(coords, {
+                    color: '#10b981',
+                    weight: 6,
+                    opacity: 0.95,
+                    dashArray: '10, 10',
+                    lineCap: 'round'
+                }).addTo(map);
+
+                activeRouteStartMarker = L.marker([startLat, startLon], {
+                    title: originName
+                }).addTo(map).bindPopup(`📍 ${originName}`);
+
+                map.fitBounds(activeRouteLine.getBounds(), { padding: [60, 60] });
+
+                const googleNavUrl = `https://www.google.com/maps/dir/?api=1&origin=${startLat},${startLon}&destination=${endLat},${endLon}&travelmode=walking`;
+
+                hud.style.display = 'block';
+                hud.innerHTML = `
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+                        <div>
+                            <strong style="color: #10b981;">🏔️ Hiking Route to ${targetName}</strong> (${originName})<br>
+                            <span style="font-size: 13px;">📏 <strong>${distMiles} mi</strong> (${distKm} km) &nbsp;|&nbsp; ⛰️ <strong>+${ascendFt} ft</strong> (+${ascendMeters} m) gain ${timeStr ? `&nbsp;|&nbsp; ⏱️ <strong>~${timeStr}</strong>` : ''}</span>
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <a href="${googleNavUrl}" target="_blank" class="btn-sm" style="background: #3b82f6; color: #fff; text-decoration: none; padding: 6px 10px;">📱 Google Navigation</a>
+                            <button class="btn-sm" style="background: #ef4444; color: #fff; padding: 6px 10px;" onclick="clearRoute()">🗑️ Clear Route</button>
+                        </div>
+                    </div>
+                `;
+            } catch (err) {
+                console.error("Routing error:", err);
+                hud.innerHTML = `<strong>⚠️ Routing failed:</strong> ${err.message}. Try picking a closer starting point or a trailhead connected to trails. <span style="margin-left: 12px; cursor: pointer; color: #ef4444; text-decoration: underline;" onclick="clearRoute()">Close</span>`;
+            }
+        }
+
+        function clearRoute() {
+            if (activeRouteLine) {
+                map.removeLayer(activeRouteLine);
+                activeRouteLine = null;
+            }
+            if (activeRouteStartMarker) {
+                map.removeLayer(activeRouteStartMarker);
+                activeRouteStartMarker = null;
+            }
+            window.clickRouteTarget = null;
+            map.getContainer().style.cursor = '';
+            if (!measureMode && measurePoints.length === 0) {
+                document.getElementById('measure-hud').style.display = 'none';
+            }
+        }
+
+        let activeTrailHighlight = null;
+
+        async function fetchTrailInfo(lat, lon) {
+            // Clear previous highlight
+            if (activeTrailHighlight) {
+                map.removeLayer(activeTrailHighlight);
+                activeTrailHighlight = null;
+            }
+
+            // Query Overpass for trails within 45 meters of the click
+            const query = `[out:json][timeout:5];
+            (
+              way["highway"~"path|footway|track|bridleway|cycleway"](around:45,${lat},${lon});
+              relation["route"~"hiking|foot|bicycle|mtb"](around:45,${lat},${lon});
+            );
+            out geom;`;
+            
+            const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
+            
+            try {
+                const response = await fetch(url);
+                if (!response.ok) return;
+                const data = await response.json();
+                
+                if (!data.elements || data.elements.length === 0) {
+                    return;
+                }
+                
+                // Prefer elements with names
+                let element = data.elements.find(el => el.tags && el.tags.name);
+                if (!element) {
+                    element = data.elements[0];
+                }
+                
+                const tags = element.tags || {};
+                const trailName = tags.name || "Unnamed Trail/Path";
+                const type = tags.highway || tags.route || "path";
+                const surface = tags.surface || "natural/dirt";
+                const difficulty = tags.difficulty || tags.sac_scale || "not specified";
+                const operator = tags.operator || "Public Land / Unknown";
+                const bicycle = tags.bicycle || "allowed";
+                
+                // Highlight trail geometry
+                if (element.type === 'way' && element.geometry) {
+                    const latlngs = element.geometry.map(pt => [pt.lat, pt.lon]);
+                    activeTrailHighlight = L.polyline(latlngs, {
+                        color: '#38bdf8',
+                        weight: 6,
+                        opacity: 0.85
+                    }).addTo(map);
+                }
+
+                const popupHTML = `
+                    <div class="popup-title">🌲 Trail Details</div>
+                    <div class="popup-detail"><strong>Name:</strong> ${trailName}</div>
+                    <div class="popup-detail"><strong>Type:</strong> ${type}</div>
+                    <div class="popup-detail"><strong>Surface:</strong> ${surface}</div>
+                    <div class="popup-detail"><strong>Difficulty:</strong> ${difficulty}</div>
+                    <div class="popup-detail"><strong>Operator:</strong> ${operator}</div>
+                    <div class="popup-detail"><strong>Biking:</strong> ${bicycle}</div>
+                    <div style="margin-top: 10px; display: flex; gap: 8px; border-top: 1px solid var(--border-color); padding-top: 8px;">
+                        <button class="btn-sm" style="flex: 1; padding: 4px;" onclick="copyToClipboard('${lat.toFixed(5)},${lon.toFixed(5)}', this)">📋 Copy Coords</button>
+                        <a class="btn-sm" href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" style="flex: 1; text-decoration: none; padding: 4px;">📍 Open Maps</a>
+                    </div>
+                `;
+                
+                L.popup()
+                    .setLatLng([lat, lon])
+                    .setContent(popupHTML)
+                    .openOn(map);
+                    
+            } catch (err) {
+                console.error("Overpass query failed:", err);
+            }
+        }
+
+        // Clear highlight when popup is closed
+        map.on('popupclose', function() {
+            if (activeTrailHighlight) {
+                map.removeLayer(activeTrailHighlight);
+                activeTrailHighlight = null;
+            }
+        });
+
+        map.on('click', function(e) {
+            if (measureMode) {
+                const latlng = e.latlng;
+                measurePoints.push(latlng);
+                
+                const marker = L.circleMarker(latlng, {
+                    radius: 5,
+                    color: '#f59e0b',
+                    fillColor: '#fff',
+                    fillOpacity: 1
+                }).addTo(map);
+                measureMarkers.push(marker);
+                
+                if (measurePoints.length > 1) {
+                    if (measureLine) {
+                        measureLine.setLatLngs(measurePoints);
+                    } else {
+                        measureLine = L.polyline(measurePoints, {
+                            color: '#f59e0b',
+                            weight: 3,
+                            dashArray: '5, 10'
+                        }).addTo(map);
+                    }
+                    
+                    let totalDist = 0;
+                    for (let i = 1; i < measurePoints.length; i++) {
+                        totalDist += measurePoints[i-1].distanceTo(measurePoints[i]);
+                    }
+                    
+                    const distKm = (totalDist / 1000).toFixed(2);
+                    const distMiles = (totalDist / 1609.34).toFixed(2);
+                    
+                    const hud = document.getElementById('measure-hud');
+                    hud.style.display = 'block';
+                    hud.innerHTML = `<strong>📏 Path Distance:</strong> ${distMiles} mi (${distKm} km) <span style="margin-left: 12px; cursor: pointer; color: #ef4444; text-decoration: underline;" onclick="clearMeasurement()">Clear</span>`;
+                }
+            } else {
+                if (window.clickRouteTarget) {
+                    const target = window.clickRouteTarget;
+                    window.clickRouteTarget = null;
+                    map.getContainer().style.cursor = '';
+                    calculateBRoute(e.latlng.lat, e.latlng.lng, target.lat, target.lon, target.name, "Clicked Trailhead");
+                    return;
+                }
+                // If not measuring or routing, check if user clicked map pane to fetch trail info
+                if (e.originalEvent.target.id === 'map' || e.originalEvent.target.classList.contains('leaflet-container')) {
+                    fetchTrailInfo(e.latlng.lat, e.latlng.lng);
+                }
+            }
+        });
+
+        // Layer group for marker clustering
+        let markerClusterGroup = L.markerClusterGroup({
+            maxClusterRadius: 40,
+            showCoverageOnHover: false
+        });
+        map.addLayer(markerClusterGroup);
+
+        // Store active data loaded from backend
+        let rawSotaData = [];
+        let rawPotaData = [];
+
+        async function fetchData(isRefresh = false) {
+            const selectedStates = Array.from(window.activeSelectedRegions);
+
+            if (selectedStates.length === 0) {
+                alert("Please select at least one region or country.");
+                return;
+            }
+
+            // 1. Try loading from Offline IndexedDB first if not explicitly refreshing!
+            if (!isRefresh) {
+                try {
+                    const offlineData = await ActiMapDB.loadAll();
+                    if (offlineData.sota.length > 0 || offlineData.pota.length > 0) {
+                        // Check if POTA or SOTA cache is corrupted/bugged (all items have 0 activations)
+                        const isPotaCorrupted = offlineData.pota.length > 0 && offlineData.pota.every(p => !p.activations && !p.qsos);
+                        const isSotaCorrupted = offlineData.sota.length > 0 && offlineData.sota.every(s => !s.activations);
+                        if (isPotaCorrupted || isSotaCorrupted) {
+                            console.warn("[PWA] Corrupted/zeroed SOTA or POTA cache detected! Triggering automatic live resync...");
+                            await syncOfflineDatabase(true);
+                            return;
+                        }
+                        console.log("[PWA] Loaded instantly from Offline IndexedDB:", offlineData.sota.length, "SOTA,", offlineData.pota.length, "POTA");
+                        rawSotaData = offlineData.sota;
+                        rawPotaData = offlineData.pota;
+                        updateFilters();
+                        updateOfflineStatusDisplay();
+                        return;
+                    }
+                } catch (e) { console.warn("[PWA] Offline read check failed:", e); }
+            }
+
+            // 2. Otherwise (or if refreshing / no DB data), delegate to our universal live API sync engine!
+            await syncOfflineDatabase(true);
+        }
+
+        // Helper to check distance between 2 points (for combined logic)
+        function getDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371e3; // metres
+            const φ1 = lat1 * Math.PI/180;
+            const φ2 = lat2 * Math.PI/180;
+            const Δφ = (lat2-lat1) * Math.PI/180;
+            const Δλ = (lon2-lon1) * Math.PI/180;
+
+            const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+                      Math.cos(φ1) * Math.cos(φ2) *
+                      Math.sin(Δλ/2) * Math.sin(Δλ/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+            return R * c; // in metres
+        }
+
+        // Helper to build rich popup content with sharing links and phone QRs
+        function getPopupHTML(name, type, reference, detailsHTML, linksHTML, lat, lon) {
+            const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
+            const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(googleMapsUrl)}`;
+
+            return `
+                <div class="popup-title">${name}</div>
+                <div class="popup-detail"><strong>Type:</strong> ${type}</div>
+                <div class="popup-detail"><strong>Reference:</strong> ${reference}</div>
+                ${detailsHTML}
+                <div class="popup-detail"><strong>Coordinates:</strong> ${lat.toFixed(5)}, ${lon.toFixed(5)}</div>
+                
+                <div style="margin-top: 8px; display: flex; gap: 6px;">
+                    <button class="btn-sm" style="flex: 1; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 5px; font-size: 11px; font-weight: 600;" onclick="routeFromGPS(${lat}, ${lon}, '${name.replace(/'/g, "\\'")}')">🧭 Route from GPS</button>
+                    <button class="btn-sm" style="flex: 1; background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; padding: 5px; font-size: 11px; font-weight: 600;" onclick="startClickRoute(${lat}, ${lon}, '${name.replace(/'/g, "\\'")}')">📍 Route from Trailhead</button>
+                </div>
+
+                <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border-color); padding-top: 8px;">
+                    <div style="display: flex; gap: 10px;">
+                        ${linksHTML}
+                        <a class="popup-link" href="${googleMapsUrl}" target="_blank" style="color: #60a5fa; font-weight: 600;">📍 Google Maps</a>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px;">
+                        <button class="btn-sm" style="padding: 4px 8px; font-size: 10px; flex: unset;" onclick="copyToClipboard('${lat.toFixed(5)},${lon.toFixed(5)}', this)">📋 Copy Coords</button>
+                        <div class="qr-container" style="position: relative; z-index: 1100;">
+                            <span style="font-size: 11px; color: #3b82f6; text-decoration: underline; cursor: pointer;">📱 Send to Phone</span>
+                            <div class="qr-tooltip" style="display: none; position: absolute; bottom: 24px; right: 0; background: #fff; padding: 6px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); border: 1px solid #ddd;">
+                                <img src="${qrImageUrl}" width="100" height="100" alt="QR Code">
+                                <div style="font-size: 8px; color: #333; text-align: center; margin-top: 2px;">Scan to open in Maps</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateFilters() {
+            markerClusterGroup.clearLayers();
+
+            const showSota = document.getElementById('sota-toggle').checked;
+            const showPota = document.getElementById('pota-toggle').checked;
+            const showCombined = document.getElementById('combined-toggle').checked;
+            
+            const minPointsVal = parseInt(document.getElementById('min-points-select').value || "0", 10);
+            const actFilterVal = document.getElementById('activations-filter-select').value;
+            const minQsosVal = parseInt(document.getElementById('min-qsos-select').value || "0", 10);
+            const activatorSearch = document.getElementById('activator-search-input').value.toUpperCase().trim();
+            const searchQuery = document.getElementById('search-input').value.toLowerCase().trim();
+
+            // Helper to check if a SOTA summit matches filters
+            const matchSota = (sota) => {
+                if (sota.points < minPointsVal) return false;
+                if (actFilterVal === 'unactivated' && sota.activations > 0) return false;
+                if (actFilterVal !== 'all' && actFilterVal !== 'unactivated') {
+                    if (sota.activations < parseInt(actFilterVal, 10)) return false;
+                }
+                if (activatorSearch && !(sota.last_activator || "").toUpperCase().includes(activatorSearch)) return false;
+                if (searchQuery) {
+                    const nameMatch = sota.name.toLowerCase().includes(searchQuery) || sota.reference.toLowerCase().includes(searchQuery);
+                    if (!nameMatch) return false;
+                }
+                return true;
+            };
+
+            // Helper to check if a POTA park matches filters
+            const matchPota = (pota) => {
+                if ((pota.qsos || 0) < minQsosVal) return false;
+                if (actFilterVal === 'unactivated' && pota.activations > 0) return false;
+                if (actFilterVal !== 'all' && actFilterVal !== 'unactivated') {
+                    if (pota.activations < parseInt(actFilterVal, 10)) return false;
+                }
+                if (activatorSearch) return false; // POTA park summary doesn't include activator callsigns
+                if (searchQuery) {
+                    const nameMatch = pota.name.toLowerCase().includes(searchQuery) || pota.reference.toLowerCase().includes(searchQuery);
+                    if (!nameMatch) return false;
+                }
+                return true;
+            };
+
+            const combinedPairs = [];
+            const potaMatched = new Set();
+            const sotaMatched = new Set();
+
+            if (showCombined) {
+                rawSotaData.forEach((sota, sotaIdx) => {
+                    if (!matchSota(sota)) return;
+                    rawPotaData.forEach((pota, potaIdx) => {
+                        if (!matchPota(pota)) return;
+                        const dist = getDistance(sota.latitude, sota.longitude, pota.latitude, pota.longitude);
+                        if (dist < 150) {
+                            combinedPairs.push({ sota, pota });
+                            potaMatched.add(potaIdx);
+                            sotaMatched.add(sotaIdx);
+                        }
+                    });
+                });
+            }
+
+            let sotaCount = 0;
+            let potaCount = 0;
+
+            // Render Combined
+            if (showCombined) {
+                combinedPairs.forEach(pair => {
+                    const marker = L.circleMarker([pair.sota.latitude, pair.sota.longitude], {
+                        radius: 8,
+                        fillColor: '#f59e0b',
+                        color: '#fff',
+                        weight: 1.5,
+                        fillOpacity: 0.95
+                    });
+
+                    const details = `
+                        <div class="popup-detail"><strong>SOTA Ref:</strong> ${pair.sota.reference} (${pair.sota.points} pts)</div>
+                        <div class="popup-detail"><strong>POTA Ref:</strong> ${pair.pota.reference}</div>
+                        <div class="popup-detail"><strong>Elevation:</strong> ${pair.sota.elevation_ft ? pair.sota.elevation_ft + ' ft (' + pair.sota.elevation_m + ' m)' : pair.sota.elevation_m + ' m'}</div>
+                        <div class="popup-detail"><strong>SOTA Activations:</strong> ${pair.sota.activations} | <strong>POTA QSOs:</strong> ${pair.pota.qsos || 0}</div>
+                        ${pair.sota.locator || pair.pota.grid ? `<div class="popup-detail"><strong>Grid:</strong> ${pair.sota.locator || pair.pota.grid}</div>` : ''}
+                        ${pair.sota.last_activator ? `<div style="margin-top: 6px; padding: 4px 8px; background: rgba(59, 130, 246, 0.15); border-left: 3px solid #3b82f6; border-radius: 4px; font-size: 11px;">🏆 SOTA Last by <strong>${pair.sota.last_activator}</strong>${pair.sota.last_activated_date ? ' on ' + pair.sota.last_activated_date : ''}</div>` : ''}
+                    `;
+                    const links = `
+                        <a class="popup-link" href="${pair.sota.link}" target="_blank">SOTA Info</a>
+                        <a class="popup-link" href="${pair.pota.link}" target="_blank">POTA Info</a>
+                    `;
+
+                    marker.bindPopup(getPopupHTML(
+                        pair.sota.name, 
+                        'Combined SOTA & POTA', 
+                        `${pair.sota.reference} / ${pair.pota.reference}`, 
+                        details, 
+                        links, 
+                        pair.sota.latitude, 
+                        pair.sota.longitude
+                    ));
+
+                    markerClusterGroup.addLayer(marker);
+                    sotaCount++;
+                    potaCount++;
+                });
+            }
+
+            // Render SOTA
+            if (showSota) {
+                rawSotaData.forEach((sota, idx) => {
+                    if (sotaMatched.has(idx)) return;
+                    if (!matchSota(sota)) return;
+
+                    const marker = L.circleMarker([sota.latitude, sota.longitude], {
+                        radius: 6,
+                        fillColor: '#ef4444',
+                        color: '#fff',
+                        weight: 1,
+                        fillOpacity: 0.85
+                    });
+
+                    const details = `
+                        <div class="popup-detail"><strong>Points:</strong> ${sota.points} pts</div>
+                        <div class="popup-detail"><strong>Elevation:</strong> ${sota.elevation_ft ? sota.elevation_ft + ' ft (' + sota.elevation_m + ' m)' : sota.elevation_m + ' m'}</div>
+                        <div class="popup-detail"><strong>Activations:</strong> ${sota.activations}</div>
+                        ${sota.locator ? `<div class="popup-detail"><strong>Maidenhead Grid:</strong> ${sota.locator}</div>` : ''}
+                        ${sota.last_activator ? `<div style="margin-top: 6px; padding: 4px 8px; background: rgba(59, 130, 246, 0.15); border-left: 3px solid #3b82f6; border-radius: 4px; font-size: 11px;">🏆 Last Activated by <strong>${sota.last_activator}</strong>${sota.last_activated_date ? ' on ' + sota.last_activated_date : ''}</div>` : ''}
+                    `;
+                    const links = `<a class="popup-link" href="${sota.link}" target="_blank">SOTA Info</a>`;
+
+                    marker.bindPopup(getPopupHTML(
+                        sota.name, 
+                        'SOTA Summit', 
+                        sota.reference, 
+                        details, 
+                        links, 
+                        sota.latitude, 
+                        sota.longitude
+                    ));
+
+                    markerClusterGroup.addLayer(marker);
+                    sotaCount++;
+                });
+            }
+
+            // Render POTA
+            if (showPota) {
+                rawPotaData.forEach((pota, idx) => {
+                    if (potaMatched.has(idx)) return;
+                    if (!matchPota(pota)) return;
+
+                    const marker = L.circleMarker([pota.latitude, pota.longitude], {
+                        radius: 6,
+                        fillColor: '#10b981',
+                        color: '#fff',
+                        weight: 1,
+                        fillOpacity: 0.85
+                    });
+
+                    const details = `
+                        <div class="popup-detail"><strong>Activations:</strong> ${pota.activations} (${pota.attempts || 0} attempts)</div>
+                        <div class="popup-detail"><strong>Total QSOs:</strong> ${pota.qsos || 0}</div>
+                        ${pota.grid ? `<div class="popup-detail"><strong>Maidenhead Grid:</strong> ${pota.grid}</div>` : ''}
+                    `;
+                    const links = `<a class="popup-link" href="${pota.link}" target="_blank">POTA Info</a>`;
+
+                    marker.bindPopup(getPopupHTML(
+                        pota.name, 
+                        'POTA Park', 
+                        pota.reference, 
+                        details, 
+                        links, 
+                        pota.latitude, 
+                        pota.longitude
+                    ));
+
+                    markerClusterGroup.addLayer(marker);
+                    potaCount++;
+                });
+            }
+
+            document.getElementById('stats-sota').textContent = sotaCount;
+            document.getElementById('stats-pota').textContent = potaCount;
+
+            const bounds = markerClusterGroup.getBounds();
+            if (bounds.isValid()) {
+                map.fitBounds(bounds, { padding: [30, 30] });
+            }
+        }
+
+        loadPreferences();
+        renderRegionList();
+        fetchData();
+    </script>
+</body>
+</html>
